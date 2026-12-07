@@ -1,0 +1,246 @@
+#!/usr/bin/env node
+/**
+ * Import photographs into Jari's Birthday Museum.
+ *
+ * Usage:
+ *   npm run import:photos -- --source "/path/to/photos"
+ *   PHOTO_SOURCE="/path/to/photos" npm run import:photos
+ *
+ * What it does:
+ *  - reads JPG / JPEG / PNG / WEBP files (recursively)
+ *  - detects duplicates by SHA-256
+ *  - writes an optimized full image and a small wall thumbnail to public/photos
+ *  - preserves titles, messages and order already present in content/photos.json
+ *  - never modifies or deletes the original photographs
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import sharp from 'sharp';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CONTENT = path.join(ROOT, 'content', 'photos.json');
+const PUBLIC_PHOTOS = path.join(ROOT, 'public', 'photos');
+const GENERATED = path.join(ROOT, 'src', 'data', 'photos.json');
+const VALID = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
+const PLACEHOLDER_TITLES = [
+  'A Quiet Kind of Beautiful',
+  'My Favourite Light',
+  'A Memory in Bloom',
+  'The Way You Smile',
+  'Golden Hour',
+  'Always You',
+  'A Little Forever',
+  'You, Unposed'
+];
+
+const PLACEHOLDER_MESSAGES = [
+  'Some moments don’t need a reason. They just feel like you.',
+  'You have a way of making everything around you softer.',
+  'Keep this one close — a little piece of us, preserved in gold.',
+  'If I could frame a feeling, it would look a lot like this.',
+  'Every day with you carries a little of this light.',
+  'Of all the things I want to remember, you come first.',
+  'Not a promise — just a feeling I keep coming back to.',
+  'The loveliest things are the ones that aren’t arranged.'
+];
+
+function parseArgs(argv) {
+  const args = { source: process.env.PHOTO_SOURCE || '' };
+  for (let i = 0; i < argv.length; i++) {
+    if ((argv[i] === '--source' || argv[i] === '-s') && argv[i + 1]) {
+      args.source = argv[++i];
+    } else if (argv[i].startsWith('--source=')) {
+      args.source = argv[i].slice('--source='.length);
+    } else if (!argv[i].startsWith('-') && !args.source) {
+      args.source = argv[i];
+    }
+  }
+  return args;
+}
+
+function walk(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...walk(full));
+    else if (entry.isFile() && VALID.has(path.extname(entry.name).toLowerCase())) out.push(full);
+  }
+  return out;
+}
+
+function sha256(buffer) {
+  return crypto.createHash('sha256').update(buffer).digest('hex');
+}
+
+function loadExisting() {
+  if (!fs.existsSync(CONTENT)) return [];
+  try {
+    const parsed = JSON.parse(fs.readFileSync(CONTENT, 'utf8'));
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (error) {
+    console.error(`Could not read ${CONTENT}: ${error.message}`);
+    console.error('Please fix the JSON, then run the import again. Existing files were left untouched.');
+    process.exit(1);
+  }
+}
+
+function naturalCompare(a, b) {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function nextId(existing) {
+  let max = 0;
+  for (const photo of existing) {
+    const match = /^memory-(\d+)$/.exec(photo.id || '');
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  return () => `memory-${String(++max).padStart(3, '0')}`;
+}
+
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (!args.source) {
+    console.error('\nNo photo folder given.\n');
+    console.error('Run it like this (put your own folder path in the quotes):');
+    console.error('  npm run import:photos -- --source "/path/to/your/photos"\n');
+    process.exit(2);
+  }
+  const source = path.resolve(args.source.replace(/^~(?=$|\/)/, process.env.HOME || ''));
+  if (!fs.existsSync(source) || !fs.statSync(source).isDirectory()) {
+    console.error(`The folder does not exist: ${source}`);
+    process.exit(2);
+  }
+
+  fs.mkdirSync(PUBLIC_PHOTOS, { recursive: true });
+  fs.mkdirSync(path.dirname(GENERATED), { recursive: true });
+
+  const existing = loadExisting();
+  const byName = new Map(existing.map((p) => [p.originalName, p]));
+  const byHash = new Map(existing.filter((p) => p.hash).map((p) => [p.hash, p]));
+  const usedIds = new Set(existing.map((p) => p.id));
+  const makeId = nextId(existing);
+  const seenHashes = new Map();
+  const files = walk(source).sort((a, b) => naturalCompare(path.basename(a), path.basename(b)));
+  if (!files.length) {
+    console.error(`No JPG, JPEG, PNG or WebP photographs found in ${source}`);
+    process.exit(2);
+  }
+
+  const results = [];
+  let order = 0;
+  let added = 0;
+  let duplicates = 0;
+  const skipped = [];
+
+  for (const file of files) {
+    const originalName = path.basename(file);
+    const buffer = fs.readFileSync(file);
+    const hash = sha256(buffer);
+
+    if (seenHashes.has(hash)) {
+      duplicates++;
+      console.log(`  duplicate: ${originalName} (same image as ${seenHashes.get(hash)})`);
+      continue;
+    }
+    seenHashes.set(hash, originalName);
+
+    const previous = byName.get(originalName) || byHash.get(hash);
+    let id = previous?.id;
+    if (!id) {
+      id = makeId();
+      usedIds.add(id);
+    }
+
+    const fullName = `${id}.webp`;
+    const thumbName = `${id}-thumb.webp`;
+    const fullPath = path.join(PUBLIC_PHOTOS, fullName);
+    const thumbPath = path.join(PUBLIC_PHOTOS, thumbName);
+
+    try {
+      const image = sharp(buffer, { failOn: 'none' }).rotate();
+      const meta = await image.metadata();
+      const fullInfo = await image
+        .clone()
+        .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 82, effort: 4 })
+        .toFile(fullPath);
+      await image
+        .clone()
+        .resize({ width: 512, height: 512, fit: 'inside', withoutEnlargement: true })
+        .webp({ quality: 76, effort: 4 })
+        .toFile(thumbPath);
+
+      const width = fullInfo.width;
+      const height = fullInfo.height;
+      const index = order++;
+      const entry = {
+        id,
+        image: `photos/${thumbName}`,
+        fullImage: `photos/${fullName}`,
+        title: previous?.title || PLACEHOLDER_TITLES[index % PLACEHOLDER_TITLES.length],
+        message: previous?.message || PLACEHOLDER_MESSAGES[index % PLACEHOLDER_MESSAGES.length],
+        date: previous?.date || '',
+        description: previous?.description || '',
+        order: Number.isFinite(previous?.order) ? previous.order : index + 1,
+        width,
+        height,
+        originalName,
+        source: file,
+        hash,
+        active: true
+      };
+      results.push(entry);
+      byName.set(originalName, entry);
+      byHash.set(hash, entry);
+      if (!previous) added++;
+      console.log(`  ${id}: ${originalName} → ${width}×${height}`);
+    } catch (error) {
+      skipped.push(originalName);
+      console.error(`  could not read ${originalName}: ${error.message}`);
+    }
+  }
+
+  // Keep metadata for photographs that are no longer in the folder, but mark them inactive.
+  for (const old of existing) {
+    if (!results.some((p) => p.id === old.id)) {
+      results.push({ ...old, active: false });
+    }
+  }
+
+  if (skipped.length) {
+    console.warn(`\n${skipped.length} file(s) could not be imported: ${skipped.join(', ')}`);
+  }
+
+  results.sort((a, b) => (a.order - b.order) || a.id.localeCompare(b.id));
+  fs.writeFileSync(CONTENT, JSON.stringify(results, null, 2) + '\n');
+
+  const display = results
+    .filter((p) => p.active !== false)
+    .map(({ id, image, fullImage, title, message, date, description, width, height, originalName }) => ({
+      id, image, fullImage, title, message, date: date || '', description: description || '', width, height, originalName
+    }));
+  fs.writeFileSync(GENERATED, JSON.stringify(display, null, 2) + '\n');
+
+  const totalBytes = results.reduce((sum, p) => {
+    const full = path.join(PUBLIC_PHOTOS, `${p.id}.webp`);
+    const thumb = path.join(PUBLIC_PHOTOS, `${p.id}-thumb.webp`);
+    return sum + (fs.existsSync(full) ? fs.statSync(full).size : 0) + (fs.existsSync(thumb) ? fs.statSync(thumb).size : 0);
+  }, 0);
+
+  console.log('\n──────────────────────────────────────────────');
+  console.log(`  Imported:   ${results.filter((p) => p.active !== false).length} photographs`);
+  console.log(`  New:        ${added}`);
+  console.log(`  Duplicates: ${duplicates} skipped`);
+  console.log(`  Metadata:   content/photos.json (edit titles and messages here)`);
+  console.log(`  Images:     public/photos (${(totalBytes / 1024 / 1024).toFixed(1)} MB optimized)`);
+  console.log('──────────────────────────────────────────────\n');
+}
+
+main().catch((error) => {
+  console.error(error);
+  process.exit(1);
+});

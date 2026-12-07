@@ -1,0 +1,15 @@
+{
+  "wifeName": "Jari",
+  "museumName": "Jari's Birthday Museum",
+  "welcomeMain": "Welcome to your little world, Jari ❤️",
+  "welcomeSub": "A museum of our memories, our smiles, and our forever.",
+  "welcomeEyebrow": "A private collection · made with love",
+  "enterLabel": "Enter Museum",
+  "loadingLabel": "Preparing your museum…",
+  "hintDesktop": "WASD or arrow keys to walk · drag to look · E to open a memory",
+  "hintMobile": "Use the joystick to walk · drag the screen to look · tap a photograph",
+  "letterHeading": "To My Favourite Person ❤️",
+  "musicVolume": 0.55,
+  "remoteBase": "https://highoncomputers.github.io/jari-birthday-museum/",
+  "flatNote": "This device cannot show the 3D tour, so here is the whole collection in a quiet, simple gallery. Every photograph and the letter are still here."
+}
