@@ -8,14 +8,14 @@ import {
   frameSizeFor
 } from '../src/museum/layout.js';
 
-const EXPECTED_WALL_SLOTS = 2 + 2 + 2 + 14 + 24 + 14 + 6 + 6 + 22; // 92
+const EXPECTED_WALL_SLOTS = 2 + 2 + 2 + 14 + 24 + 14 + 6 + 6 + 22 + 12; // 104
 
 describe('museum floor plan', () => {
   it('builds the full set of wall slots', () => {
     const slots = buildPhotoSlots();
     expect(slots).toHaveLength(EXPECTED_WALL_SLOTS);
     expect(slots.filter((slot) => slot.room === 'vestibule')).toHaveLength(6);
-    expect(slots.filter((slot) => slot.room === 'hall')).toHaveLength(64);
+    expect(slots.filter((slot) => slot.room === 'hall')).toHaveLength(76);
     expect(slots.filter((slot) => slot.room === 'salon')).toHaveLength(22);
   });
 
@@ -104,7 +104,7 @@ describe('photo framing', () => {
   });
 
   it('gives every photo its own slot in order', () => {
-    const photos = Array.from({ length: 100 }, (_, index) => ({
+    const photos = Array.from({ length: EXPECTED_WALL_SLOTS }, (_, index) => ({
       id: `memory-${index}`,
       width: 1200,
       height: index % 3 === 0 ? 1600 : 900
@@ -119,8 +119,20 @@ describe('photo framing', () => {
     }
   });
 
+  it('fills the walls in order when the collection is smaller', () => {
+    const photos = Array.from({ length: 5 }, (_, index) => ({
+      id: `memory-${index}`,
+      width: 1200,
+      height: 1600
+    }));
+    const arranged = assignPhotos(photos);
+    expect(arranged).toHaveLength(5);
+    expect(arranged[0].slot).toEqual(buildPhotoSlots()[0]);
+    expect(new Set(arranged.map((item) => item.slot.id)).size).toBe(5);
+  });
+
   it('leaves room for the letter salon when more photographs arrive', () => {
-    expect(EXPECTED_WALL_SLOTS).toBe(92);
+    expect(EXPECTED_WALL_SLOTS).toBe(104);
     const slots = buildPhotoSlots();
     expect(slots.filter((slot) => slot.room === 'salon').length).toBeGreaterThan(0);
   });

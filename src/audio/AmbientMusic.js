@@ -1,22 +1,63 @@
 /**
- * A small generative piano for the museum.
+ * A soft piano rendition of "Happy Birthday" for the museum.
  *
- * It is original music made in the browser (no recording, no licence, no
- * download), and it only starts after the visitor taps "Enter Museum", which
- * satisfies modern browser autoplay rules.
+ * The melody is public domain, and this arrangement is written out note by
+ * note here: no recording, no download, no licence. It starts only after the
+ * visitor taps "Enter Museum", which satisfies modern browser autoplay rules.
  *
- * To use your own song instead, put it in public/audio/ and set
- * "musicFile" in content/museum.json to e.g. "/audio/our-song.mp3".
+ * To use your own song instead, put it in public/audio/ and set "musicFile" in
+ * content/museum.json to e.g. "/audio/our-song.mp3".
  */
 
-const CHORDS = [
-  { root: 41, notes: [65, 69, 72, 76] }, // Fmaj7
-  { root: 36, notes: [60, 64, 67, 71] }, // Cmaj7
-  { root: 43, notes: [67, 71, 74, 77] }, // G6
-  { root: 45, notes: [60, 64, 69, 72] } // Am7
+const TEMPO = 76;
+const BEAT_SECONDS = 60 / TEMPO;
+const STEP_SECONDS = BEAT_SECONDS / 2; // the score moves in eighth notes
+const LOOP_STEPS = 60;
+
+// [midi note, start step, length in steps, velocity]
+const MELODY = [
+  // Happy birthday to you
+  [67, 4, 1, 0.42], [67, 5, 1, 0.42], [69, 6, 2, 0.55], [67, 8, 2, 0.5], [72, 10, 2, 0.55], [71, 12, 4, 0.5],
+  // Happy birthday to you
+  [67, 16, 1, 0.4], [67, 17, 1, 0.4], [69, 18, 2, 0.52], [67, 20, 2, 0.48], [74, 22, 2, 0.55], [72, 24, 4, 0.48],
+  // Happy birthday, dear Jari
+  [67, 28, 1, 0.4], [67, 29, 1, 0.4], [79, 30, 2, 0.6], [76, 32, 2, 0.52], [72, 34, 2, 0.55], [71, 36, 2, 0.5], [69, 38, 4, 0.48],
+  // Happy birthday to you
+  [77, 44, 1, 0.5], [77, 45, 1, 0.5], [76, 46, 2, 0.52], [72, 48, 2, 0.48], [74, 50, 2, 0.55], [72, 52, 6, 0.46]
 ];
 
-const MELODY = [72, 76, 79, 81, 79, 76, 74, 72, 69, 72, 76, 79];
+// One gentle chord per three beats, following the tune.
+const BARS = [
+  { step: 0, notes: [48, 55, 60, 64] }, // C
+  { step: 6, notes: [48, 55, 60, 64] },
+  { step: 12, notes: [43, 50, 55, 59] }, // G
+  { step: 18, notes: [43, 50, 55, 59] },
+  { step: 24, notes: [48, 55, 60, 64] },
+  { step: 30, notes: [48, 55, 60, 64] },
+  { step: 36, notes: [43, 50, 55, 59] },
+  { step: 42, notes: [41, 48, 53, 57] }, // F
+  { step: 48, notes: [48, 55, 60, 64] },
+  { step: 54, notes: [48, 55, 60, 64] }
+];
+
+const SCORE = [];
+function add(midi, step, length, velocity) {
+  SCORE.push({ midi, step, length, velocity });
+}
+for (const event of MELODY) add(...event);
+for (const bar of BARS) {
+  // A quiet bass note under each chord.
+  add(bar.notes[0] - 12, bar.step, 6, 0.1);
+  add(bar.notes[0], bar.step, 6, 0.08);
+  // A slow broken chord, like a left hand at the piano.
+  const pattern = [0, 2, 1, 3];
+  for (let beat = 0; beat < 3; beat++) {
+    const note = bar.notes[pattern[beat % pattern.length]] + (beat === 2 ? 12 : 0);
+    add(note, bar.step + beat * 2, 2, 0.1);
+  }
+}
+SCORE.sort((a, b) => a.step - b.step);
+const LOOP_SECONDS = LOOP_STEPS * STEP_SECONDS;
 
 function midiToFreq(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -45,8 +86,8 @@ class MuseumMusic {
     this.master = null;
     this.wet = null;
     this.timer = null;
-    this.nextTime = 0;
-    this.step = 0;
+    this.loopStart = 0;
+    this.index = 0;
     this.started = false;
     this.volume = 0.55;
     this.muted = false;
@@ -100,8 +141,8 @@ class MuseumMusic {
     reverb.connect(this.wet);
     this.wet.connect(context.destination);
 
-    this.nextTime = context.currentTime + 0.15;
-    this.step = 0;
+    this.loopStart = context.currentTime + 0.25;
+    this.index = 0;
     this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.9, context.currentTime, 1.4);
     this.timer = setInterval(() => this.schedule(), 180);
     this.schedule();
@@ -117,29 +158,23 @@ class MuseumMusic {
 
   schedule() {
     if (!this.context || this.context.state !== 'running') return;
-    const ahead = this.context.currentTime + 0.7;
-    while (this.nextTime < ahead) {
-      this.playStep(this.nextTime, this.step);
-      const beat = this.step % 8 === 0 ? 1.5 : 0.78;
-      this.nextTime += beat + Math.random() * 0.18;
-      this.step++;
-    }
-  }
-
-  playStep(time, step) {
-    const chord = CHORDS[Math.floor(step / 4) % CHORDS.length];
-    if (step % 4 === 0) {
-      this.note(midiToFreq(chord.root), time, 0.16, 4.4, 0.5);
-      this.note(midiToFreq(chord.root + 12), time + 0.02, 0.08, 3.8, 0.6);
-    }
-    const pattern = [0, 1, 2, 3, 2, 1, 2, 3];
-    const idx = pattern[step % pattern.length];
-    const note = chord.notes[idx] + (step % 8 === 6 ? 12 : 0);
-    this.note(midiToFreq(note), time, 0.085 + Math.random() * 0.03, 2.4, 0.8);
-
-    if (Math.random() < 0.3) {
-      const melody = MELODY[(step + 3) % MELODY.length] + 12;
-      this.note(midiToFreq(melody), time + 0.06, 0.03, 2.8, 0.9);
+    const context = this.context;
+    const ahead = context.currentTime + 1.2;
+    for (let guard = 0; guard < 240; guard++) {
+      const event = SCORE[this.index];
+      if (!event) break;
+      const when = this.loopStart + event.step * STEP_SECONDS;
+      if (when > ahead) break;
+      if (when >= context.currentTime - 0.05) {
+        const duration = Math.max(0.35, event.length * STEP_SECONDS * 2.1);
+        const pan = 0.42 + ((event.midi % 7) / 7) * 0.16;
+        this.note(midiToFreq(event.midi), when, event.velocity, duration, pan);
+      }
+      this.index++;
+      if (this.index >= SCORE.length) {
+        this.index = 0;
+        this.loopStart += LOOP_SECONDS;
+      }
     }
   }
 

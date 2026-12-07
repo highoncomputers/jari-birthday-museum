@@ -78,6 +78,7 @@ export function PointerLook() {
             if (hit.distance <= limit) {
               const state = useMuseum.getState();
               if (entry.type === 'letter') state.openLetter();
+              else if (entry.type === 'cake') state.celebrate();
               else state.openPhoto(entry.index);
             } else {
               useMuseum.getState().showToast('Step a little closer to this memory…');

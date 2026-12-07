@@ -14,6 +14,7 @@ export function Hud({ museum, coarse, paused }) {
   const showToast = useMuseum((state) => state.showToast);
   const openPhoto = useMuseum((state) => state.openPhoto);
   const openLetter = useMuseum((state) => state.openLetter);
+  const celebrate = useMuseum((state) => state.celebrate);
 
   useEffect(() => {
     if (!firstHint) return;
@@ -63,13 +64,22 @@ export function Hud({ museum, coarse, paused }) {
           className="focus-caption"
           onClick={() => {
             if (focus.type === 'letter') openLetter();
+            else if (focus.type === 'cake') celebrate();
             else openPhoto(focus.index);
           }}
         >
-          <span className="focus-kicker">{focus.type === 'letter' ? 'A letter for you' : 'A memory'}</span>
+          <span className="focus-kicker">
+            {focus.type === 'letter' ? 'A letter for you' : focus.type === 'cake' ? 'A birthday wish' : 'A memory'}
+          </span>
           <span className="focus-title">{focus.title}</span>
           <span className="focus-action">
-            {coarse ? 'tap to open' : 'click or press E to open'}
+            {focus.type === 'cake'
+              ? coarse
+                ? 'tap to make a wish'
+                : 'click or press E to make a wish'
+              : coarse
+                ? 'tap to open'
+                : 'click or press E to open'}
           </span>
         </button>
       )}

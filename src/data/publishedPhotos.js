@@ -9,7 +9,7 @@
  * collection simply stays on the walls.
  */
 const CACHE_KEY = 'jari.museum.photos.v1';
-const MAX_PHOTOS = 92; // the floor plan has 92 wall slots
+const MAX_PHOTOS = 120; // a little more than the floor plan's wall slots, for growth
 
 function isText(value) {
   return typeof value === 'string' && value.trim().length > 0;

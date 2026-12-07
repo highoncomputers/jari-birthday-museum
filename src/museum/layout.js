@@ -101,6 +101,21 @@ export const PHOTO_WALLS = [
     label: 'Letter salon · north',
     a: [-4.3, -13], b: [4.3, -13], normal: [0, 1], room: 'salon',
     cols: 5, rows: [2.0, 3.45], maxW: 1.25, maxH: 1.0
+  },
+  // Extra walls that come into use when the collection grows past the first
+  // ninety-two memories. They sit at the end of the order so every existing
+  // photograph keeps the place it already has.
+  {
+    id: 'hall-south-left',
+    label: 'Entrance hall · west',
+    a: [-7.6, 11], b: [-4.2, 11], normal: [0, -1], room: 'hall',
+    cols: 3, rows: [2.3, 4.15], maxW: 1.0, maxH: 1.55
+  },
+  {
+    id: 'hall-south-right',
+    label: 'Entrance hall · east',
+    a: [4.2, 11], b: [7.6, 11], normal: [0, -1], room: 'hall',
+    cols: 3, rows: [2.3, 4.15], maxW: 1.0, maxH: 1.55
   }
 ];
 
@@ -118,7 +133,9 @@ export const SLOT_ORDER = [
   'hall-north-right',
   'salon-west',
   'salon-east',
-  'salon-north'
+  'salon-north',
+  'hall-south-left',
+  'hall-south-right'
 ];
 
 function slotPosition(wall, along, y) {
@@ -217,6 +234,7 @@ export const STATIC_COLLIDERS = [
   { minX: -3, maxX: 3, minZ: -3, maxZ: 3, name: 'central pavilion' },
   // furniture
   { minX: -1.35, maxX: 1.35, minZ: 5.55, maxZ: 8.05, name: 'ottoman' },
+  { minX: -0.9, maxX: 0.9, minZ: 8.7, maxZ: 10.5, name: 'birthday cake' },
   { minX: -7.2, maxX: -5.5, minZ: 5.1, maxZ: 6.3, name: 'west bench' },
   { minX: 5.5, maxX: 7.2, minZ: 5.1, maxZ: 6.3, name: 'east bench' },
   { minX: -3.6, maxX: -2.4, minZ: 11.55, maxZ: 12.75, name: 'gift table west' },

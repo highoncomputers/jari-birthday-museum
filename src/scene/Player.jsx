@@ -40,6 +40,7 @@ export function Player() {
         const focus = state.focus;
         if (!focus) return;
         if (focus.type === 'letter') state.openLetter();
+        else if (focus.type === 'cake') state.celebrate();
         else state.openPhoto(focus.index);
       }
     };
@@ -125,7 +126,12 @@ export function Player() {
           store.setFocus({
             id: entry.id,
             type: entry.type,
-            title: entry.type === 'letter' ? 'The Birthday Letter' : entry.photo.title,
+            title:
+              entry.type === 'letter'
+                ? 'The Birthday Letter'
+                : entry.type === 'cake'
+                  ? 'Make a wish'
+                  : entry.photo.title,
             index: entry.index
           });
           return;

@@ -4,6 +4,7 @@ import { Architecture } from './Architecture.jsx';
 import { Furniture } from './Furniture.jsx';
 import { Gallery } from './Gallery.jsx';
 import { LetterPedestal } from './LetterPedestal.jsx';
+import { Celebration } from './Celebration.jsx';
 import { Player } from './Player.jsx';
 import { PointerLook } from './PointerLook.jsx';
 
@@ -20,6 +21,7 @@ export function Museum({ photos, onProgress }) {
       <Furniture />
       <Gallery photos={photos} onProgress={onProgress} />
       <LetterPedestal />
+      <Celebration />
 
       <Sparkles
         count={54}

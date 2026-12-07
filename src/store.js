@@ -12,6 +12,7 @@ export const useMuseum = create((set) => ({
   toast: null,
   progress: 0,
   flat: false,
+  wish: 0,
 
   enter: () => set({ phase: 'loading' }),
   ready: () => set({ phase: 'museum', firstHint: true }),
@@ -26,6 +27,11 @@ export const useMuseum = create((set) => ({
   }),
   openPhoto: (index) => set({ overlay: { type: 'photo', index } }),
   openLetter: () => set({ overlay: { type: 'letter' } }),
+  celebrate: () =>
+    set((state) => ({
+      wish: state.wish + 1,
+      toast: state.wish === 0 ? 'Make a wish, Jari ❤️' : 'Your wish is on its way ❤️'
+    })),
   setHelp: (helpOpen) => set({ helpOpen }),
   dismissHint: () => set({ firstHint: false }),
   setMuted: (muted) => set({ muted }),

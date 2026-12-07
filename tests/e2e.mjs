@@ -165,6 +165,7 @@ try {
   await page.screenshot({ path: join(SHOTS, '04-museum-west-gallery.png') });
 
   // Open a photograph through the same store action the 3D frames use.
+  const expectedPhoto = await page.evaluate(() => window.__JARI_MUSEUM__.getPhotos()[4]);
   await page.evaluate(() => window.__JARI_MUSEUM__.openPhoto(4));
   await waitFor(page, () => Boolean(document.querySelector('.photo-viewer')), 10000, 'photo viewer');
   await waitFor(
@@ -183,7 +184,7 @@ try {
     })()
   }));
   assert(photo.title.length > 1, 'photo title missing');
-  assert(photo.src.includes('memory-005.webp'), 'full photo not shown');
+  assert(photo.src.includes(`${expectedPhoto.id}.webp`), 'full photo not shown');
   assert(photo.ratio > 0.2, 'photo has no natural size');
   results.push(`photo opened: “${photo.title}” ✓`);
   await page.screenshot({ path: join(SHOTS, '05-photo-viewer.png') });
@@ -354,9 +355,9 @@ try {
       note: document.querySelector('.flat-lead')?.textContent || ''
     }));
     assert(flat.flat, 'flat mode not enabled');
-    assert(flat.cards === 72, `expected 72 cards, got ${flat.cards}`);
+    assert(flat.cards === bundled.length, `expected ${bundled.length} cards, got ${flat.cards}`);
     assert(flat.note.length > 20, 'flat note missing');
-    results.push('no-WebGL simple gallery with 72 memories ✓');
+    results.push(`no-WebGL simple gallery with ${bundled.length} memories ✓`);
     await flatPage.screenshot({ path: join(SHOTS, '14-simple-gallery-mobile.png') });
 
     await flatPage.tap('.flat-card');

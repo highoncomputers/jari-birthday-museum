@@ -185,6 +185,7 @@ function App() {
               scene.environment = environment;
               scene.environmentIntensity = 0.32;
               pmrem.dispose();
+              if (typeof window !== 'undefined') window.__SCENE__ = scene;
             }}
           >
             <Suspense fallback={null}>

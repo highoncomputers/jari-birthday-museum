@@ -1,6 +1,6 @@
 {
-  "name": "Jari's Birthday Museum",
-  "short_name": "Jari's Museum",
+  "name": "OurCastle",
+  "short_name": "OurCastle",
   "description": "A private 3D birthday museum of memories, roses and golden light.",
   "start_url": "./",
   "scope": "./",

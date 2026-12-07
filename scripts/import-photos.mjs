@@ -18,12 +18,13 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import decodeHeic from 'heic-decode';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTENT = path.join(ROOT, 'content', 'photos.json');
 const PUBLIC_PHOTOS = path.join(ROOT, 'public', 'photos');
 const GENERATED = path.join(ROOT, 'src', 'data', 'photos.json');
-const VALID = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+const VALID = new Set(['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif']);
 
 const PLACEHOLDER_TITLES = [
   'A Quiet Kind of Beautiful',
@@ -168,7 +169,7 @@ async function main() {
   const seenHashes = new Map();
   const files = walk(source).sort((a, b) => naturalCompare(path.basename(a), path.basename(b)));
   if (!files.length) {
-    console.error(`No JPG, JPEG, PNG or WebP photographs found in ${source}`);
+    console.error(`No JPG, JPEG, PNG, WebP or HEIC photographs found in ${source}`);
     process.exit(2);
   }
 
@@ -205,8 +206,18 @@ async function main() {
     const thumbPath = path.join(PUBLIC_PHOTOS, thumbName);
 
     try {
-      const image = sharp(buffer, { failOn: 'none' }).rotate();
-      const meta = await image.metadata();
+      const extension = path.extname(file).toLowerCase();
+      let image;
+      if (extension === '.heic' || extension === '.heif') {
+        // sharp's bundled libheif has no HEVC decoder, so decode the phone's
+        // HEIC file ourselves and hand sharp the raw pixels.
+        const decoded = await decodeHeic({ buffer });
+        image = sharp(Buffer.from(decoded.data), {
+          raw: { width: decoded.width, height: decoded.height, channels: 4 }
+        });
+      } else {
+        image = sharp(buffer, { failOn: 'none' }).rotate();
+      }
       const fullInfo = await image
         .clone()
         .resize({ width: 1800, height: 1800, fit: 'inside', withoutEnlargement: true })
