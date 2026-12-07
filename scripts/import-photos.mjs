@@ -33,7 +33,19 @@ const PLACEHOLDER_TITLES = [
   'Golden Hour',
   'Always You',
   'A Little Forever',
-  'You, Unposed'
+  'You, Unposed',
+  'I Choose This',
+  'Still Us',
+  'My Person, Again',
+  'Worth Staying For',
+  'The One I Keep',
+  'Every Day, You',
+  'No One Else',
+  'The Long Way Home',
+  'Beside You',
+  'Quietly, Forever',
+  'My Favourite Future',
+  'Together, Still'
 ];
 
 const PLACEHOLDER_MESSAGES = [
@@ -44,16 +56,30 @@ const PLACEHOLDER_MESSAGES = [
   'Every day with you carries a little of this light.',
   'Of all the things I want to remember, you come first.',
   'Not a promise — just a feeling I keep coming back to.',
-  'The loveliest things are the ones that aren’t arranged.'
+  'The loveliest things are the ones that aren’t arranged.',
+  'Of every choice I have made, you are the one I would make again.',
+  'Even on the difficult days, you are still my favourite person.',
+  'I am not here for the easy version. I am here for us.',
+  'There is no one else I would rather keep choosing.',
+  'You are not my habit. You are my decision, made fresh each day.',
+  'Whatever changes around us, this does not: I choose you.',
+  'Some people are a chapter. You are the whole story.',
+  'I would rather work through the hard thing with you than be easy with anyone else.',
+  'You are the calm at the end of every loud day.',
+  'Not because it is simple — because it is worth it.',
+  'Every version of the future I imagine has you in it.',
+  'After everything, we are still here. That is the miracle I keep.'
 ];
 
 function parseArgs(argv) {
-  const args = { source: process.env.PHOTO_SOURCE || '' };
+  const args = { source: process.env.PHOTO_SOURCE || '', add: false };
   for (let i = 0; i < argv.length; i++) {
     if ((argv[i] === '--source' || argv[i] === '-s') && argv[i + 1]) {
       args.source = argv[++i];
     } else if (argv[i].startsWith('--source=')) {
       args.source = argv[i].slice('--source='.length);
+    } else if (argv[i] === '--add') {
+      args.add = true;
     } else if (!argv[i].startsWith('-') && !args.source) {
       args.source = argv[i];
     }
@@ -122,6 +148,22 @@ async function main() {
   const byName = new Map(existing.map((p) => [p.originalName, p]));
   const byHash = new Map(existing.filter((p) => p.hash).map((p) => [p.hash, p]));
   const usedIds = new Set(existing.map((p) => p.id));
+  const usedTitles = new Set(existing.map((p) => p.title).filter(Boolean));
+  const usedMessages = new Set(existing.map((p) => p.message).filter(Boolean));
+  let extra = 1;
+  const pick = (bank, used, index) => {
+    for (const value of bank) {
+      if (!used.has(value)) {
+        used.add(value);
+        return value;
+      }
+    }
+    // The bank ran out: keep the words unique with a quiet numeral.
+    let value = `${bank[index % bank.length]} ${++extra}`;
+    while (used.has(value)) value = `${bank[index % bank.length]} ${++extra}`;
+    used.add(value);
+    return value;
+  };
   const makeId = nextId(existing);
   const seenHashes = new Map();
   const files = walk(source).sort((a, b) => naturalCompare(path.basename(a), path.basename(b)));
@@ -131,7 +173,9 @@ async function main() {
   }
 
   const results = [];
-  let order = 0;
+  let order = args.add
+    ? existing.reduce((max, photo) => Math.max(max, Number(photo.order) || 0), 0)
+    : 0;
   let added = 0;
   let duplicates = 0;
   const skipped = [];
@@ -181,8 +225,8 @@ async function main() {
         id,
         image: `photos/${thumbName}`,
         fullImage: `photos/${fullName}`,
-        title: previous?.title || PLACEHOLDER_TITLES[index % PLACEHOLDER_TITLES.length],
-        message: previous?.message || PLACEHOLDER_MESSAGES[index % PLACEHOLDER_MESSAGES.length],
+        title: previous?.title || pick(PLACEHOLDER_TITLES, usedTitles, index),
+        message: previous?.message || pick(PLACEHOLDER_MESSAGES, usedMessages, index),
         date: previous?.date || '',
         description: previous?.description || '',
         order: Number.isFinite(previous?.order) ? previous.order : index + 1,
@@ -204,11 +248,12 @@ async function main() {
     }
   }
 
-  // Keep metadata for photographs that are no longer in the folder, but mark them inactive.
+  // Keep metadata for photographs that are no longer in the folder.
+  // In --add mode the folder only holds the new arrivals, so everything
+  // already in the museum stays exactly as it is.
   for (const old of existing) {
-    if (!results.some((p) => p.id === old.id)) {
-      results.push({ ...old, active: false });
-    }
+    if (results.some((p) => p.id === old.id)) continue;
+    results.push(args.add ? { ...old } : { ...old, active: false });
   }
 
   if (skipped.length) {

@@ -21,13 +21,20 @@ A private, 3D birthday museum of memories — made for Jari.
 
 ## Replacing a photograph, keeping its place
 
-1. In `public/photos/`, open the file you want to replace (for example `memory-010.webp`).
-2. Delete it, then upload the new picture **with the same file name** (`memory-010.webp`).
-3. Commit. The museum rebuilds with the new picture in the same frame.
+Open `content/photos.json` and change that photo's `title` and `message`; the picture
+stays where it is. To swap the picture itself, ask Buddy — send the new image in the
+chat and it goes into the same frame.
 
-For a new photograph, the thumbnails and dimensions are prepared with the import
-script (`npm run import:photos -- --source "/path/to/photos"`); ask Buddy and it will
-import, optimize and place them for you.
+## Adding more photographs
+
+Send the new pictures to Buddy in the chat, as many as you like. Buddy optimises them,
+gives each one its own title and message in the same voice as the rest, and the museum
+and the app both pick them up.
+
+On a computer you can also run it yourself:
+`npm run import:photos -- --source "/path/to/photos" --add`.
+`--add` keeps every photograph already in the museum and only adds the new ones;
+without it, the folder is treated as the complete collection.
 
 ## The letter
 
